@@ -10,6 +10,8 @@ export function Contact() {
   const { profile } = portfolioData;
   const [copied, setCopied] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
@@ -24,10 +26,43 @@ export function Contact() {
     }
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim() || !message.trim()) return;
-    setSubmitted(true);
+    if (!name.trim() || !email.trim() || !message.trim() || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setError(null);
+
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          message: message.trim(),
+        }),
+      });
+
+      const data = (await response.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+
+      if (!response.ok) {
+        setError(
+          data?.error ?? "Unable to send your message right now. Please try again."
+        );
+        return;
+      }
+
+      setSubmitted(true);
+    } catch {
+      setError("Network error while sending your message. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -119,28 +154,18 @@ export function Contact() {
                   <Check className="h-5 w-5" />
                 </div>
                 <h3 className="text-lg font-semibold text-zinc-100">
-                  Message ready to send
+                  Thank you for reaching out
                 </h3>
                 <p className="text-sm text-zinc-400">
-                  Thanks, <span className="text-zinc-200">{name}</span>. Click
-                  below to open your email client with this message pre-filled,
-                  or connect this form to Resend / a Next.js Route Handler for
-                  direct delivery.
+                  Thanks, <span className="text-zinc-200">{name}</span>. We have
+                  received your message and will get back to you soon.
                 </p>
                 <div className="mt-2 flex flex-wrap gap-3">
-                  <a
-                    href={`mailto:${profile.email}?subject=${encodeURIComponent(
-                      `Project inquiry from ${name}`
-                    )}&body=${encodeURIComponent(message)}`}
-                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-medium text-zinc-950 hover:bg-emerald-400"
-                  >
-                    <Mail className="h-3.5 w-3.5" />
-                    Open in Mail Client
-                  </a>
                   <button
                     type="button"
                     onClick={() => {
                       setSubmitted(false);
+                      setError(null);
                       setName("");
                       setEmail("");
                       setMessage("");
@@ -208,12 +233,22 @@ export function Contact() {
                   />
                 </div>
 
+                {error && (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300"
+                  >
+                    {error}
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-medium text-zinc-950 transition-colors hover:bg-emerald-400"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-medium text-zinc-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Send className="h-4 w-4" />
-                  <span>Send Message</span>
+                  <span>{isSubmitting ? "Sending..." : "Send Message"}</span>
                 </button>
               </form>
             )}
